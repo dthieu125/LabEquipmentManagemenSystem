@@ -4,9 +4,9 @@
 
 `GET /api/v1/dashboard/summary/` requires JWT authentication and returns:
 
-- `metrics`: total/available/checked-out equipment, inside/outside/unassigned locations, category count, active borrowers, and overdue transactions;
-- `by_status`, `by_category`, and `by_location`: label/count breakdowns;
-- `custodians`: each current holder with equipment and destination;
+- `metrics`: total/available/checked-out equipment, inside/outside/unassigned locations, category count, owner count, active borrowers, and overdue transactions;
+- `by_status`, `by_category`, `by_location`, and `by_owner`: label/count breakdowns;
+- `owners`: each current owner with equipment and destination;
 - `recent_activity`: recent audit entries;
 - `generated_at`: server timestamp for the snapshot.
 

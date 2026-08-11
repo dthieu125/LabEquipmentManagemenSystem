@@ -148,9 +148,44 @@ select {
 
 .equipment-toolbar {
   display: grid;
-  grid-template-columns: minmax(240px, 1.5fr) auto repeat(3, minmax(150px, 0.7fr)) auto;
+  grid-template-columns: minmax(240px, 1.5fr) auto repeat(3, minmax(150px, 0.7fr)) auto auto;
   gap: 10px;
   margin-bottom: 18px;
+}
+
+.column-visibility-panel {
+  min-width: 220px;
+}
+
+.column-visibility-panel .ant-card-body {
+  padding: 12px;
+}
+
+.equipment-metrics-row .ant-card-body {
+  padding: 10px 14px;
+}
+
+.equipment-metrics-row .ant-statistic-title {
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+
+.equipment-metrics-row .ant-statistic-content {
+  font-size: 22px;
+}
+
+.equipment-table-card > .ant-card-body {
+  padding: 14px;
+}
+
+.dense-equipment-table .ant-table-thead > tr > th,
+.dense-equipment-table .ant-table-tbody > tr > td {
+  padding-block: 6px !important;
+  padding-inline: 8px !important;
+}
+
+.dense-equipment-table .ant-table-pagination {
+  margin-block: 12px 0 !important;
 }
 
 .custody-list-header {
@@ -298,12 +333,21 @@ select {
   background: #f0f7ff;
 }
 
+.release-ready-icon {
+  margin-right: 8px;
+  color: #16855b;
+}
+
 .access-rule-alert {
   margin-bottom: 16px;
 }
 
 .permission-override-select {
   width: 100%;
+}
+
+.admin-proxy-select {
+  min-width: min(360px, 75vw);
 }
 
 .permission-group {

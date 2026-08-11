@@ -1,4 +1,5 @@
 import pytest
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -50,3 +51,43 @@ def test_user_directory_lists_active_users(api_client: APIClient, user: User) ->
     assert response.status_code == 200
     assert response.json()["count"] == 1
     assert response.json()["results"][0]["name"] == user.email
+
+
+@pytest.mark.django_db
+@override_settings(SELF_REGISTRATION_ENABLED=True, SELF_REGISTRATION_AUTO_ACTIVATE=False)
+def test_public_registration_creates_account_pending_approval(api_client: APIClient) -> None:
+    response = api_client.post(
+        reverse("accounts:register"),
+        {
+            "email": "new.user@example.com",
+            "display_name": "New User",
+            "password": "StrongPass123!",
+            "password_confirm": "StrongPass123!",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201, response.json()
+    assert response.json()["requires_approval"] is True
+    created = User.objects.get(email="new.user@example.com")
+    assert not created.is_active
+    assert created.check_password("StrongPass123!")
+
+
+@pytest.mark.django_db
+@override_settings(SELF_REGISTRATION_ENABLED=True, SELF_REGISTRATION_AUTO_ACTIVATE=True)
+def test_auto_activated_registration_receives_viewer_role(api_client: APIClient) -> None:
+    response = api_client.post(
+        reverse("accounts:register"),
+        {
+            "email": "viewer@example.com",
+            "password": "StrongPass123!",
+            "password_confirm": "StrongPass123!",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    created = User.objects.get(email="viewer@example.com")
+    assert created.is_active
+    assert created.role_memberships.filter(role__name="Viewer").exists()

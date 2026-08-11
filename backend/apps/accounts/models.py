@@ -111,3 +111,33 @@ class UserPermissionOverride(models.Model):
                 name="unique_user_permission_override",
             )
         ]
+
+
+class AdminProxyDesignation(models.Model):
+    """The single active application-wide administrator proxy."""
+
+    singleton = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="admin_proxy_designation",
+    )
+    delegated_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="admin_proxy_assignments",
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "administrator proxy designation"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(singleton=1),
+                name="single_admin_proxy_slot",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"Administrator proxy: {self.user}"

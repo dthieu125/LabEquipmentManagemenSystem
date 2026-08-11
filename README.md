@@ -39,10 +39,18 @@ Phases 1 through 6 deliver a working authenticated inventory, custody, data-exch
    - Interactive API docs: http://localhost:8000/api/docs/
    - Django admin: http://localhost:8000/admin/
 
-4. Create an administrator in another terminal:
+4. The development stack automatically creates the demo administrator and demo import data:
 
    ```powershell
-   docker compose exec backend python manage.py createsuperuser
+   Email: admin@lab.local
+   Password: Pass1234
+   ```
+
+   To reset them manually after a local database already exists:
+
+   ```powershell
+   docker compose exec backend python manage.py seed_demo_admin
+   docker compose exec backend python manage.py seed_demo_data
    ```
 
 ## Local development without Docker
@@ -66,7 +74,10 @@ PostgreSQL and Redis must be available locally. Set the corresponding environmen
 - [Custody API](docs/custody-api.md)
 - [Data Exchange API](docs/data-exchange-api.md)
 - [Dashboard, realtime, and notifications](docs/realtime-dashboard-api.md)
+- [Release management and rollback API](docs/release-management-api.md)
 - [Production operations](docs/operations.md)
+- [Deploy on Ubuntu](docs/deploy-ubuntu.md)
+- [Sample import data](docs/sample-data/README.md)
 
 ## Repository layout
 
@@ -89,22 +100,26 @@ docs/          Product and technical design
 - Audit events for equipment create, update, archive, and restore operations
 - Multi-device checkout to an internal lab location or named external destination
 - Partial and final return with good, damaged, or needs-inspection outcomes
-- Current custodian, active/overdue custody statistics, and searchable transaction history
+- Current owner, active/overdue custody statistics, and searchable transaction history
 - Per-equipment checkout and return movement timeline
 - Atomic row-locked custody transitions and a database constraint preventing concurrent open checkouts
 - Background CSV and Excel import preview with automatic column suggestions
 - Mapping to core or reusable custom fields with typed row validation
 - Create-only, update-only, upsert, and skip-duplicate import policies
 - Partial-success imports with downloadable UTF-8 error reports and job history
-- Filtered CSV/Excel exports with user-selected core and custom columns
-- Dashboard metrics by status, category, managed location, inside/outside lab, custody, and overdue work
-- Current custodian/device/destination visibility and recent audited activity
+- Import columns can be mapped to new custom fields that are created automatically during the import
+- Filtered CSV/Excel exports with user-selected core and custom columns (select all or a subset)
+- Dashboard metrics by status, category, managed location, owner, inside/outside lab, custody, and overdue work
+- Current owner/device/destination visibility and recent audited activity
 - JWT-authenticated WebSocket events for equipment and operational changes
 - Live equipment list that preserves filters while refreshing changed state
 - Personal in-app checkout, return, import, export, and job-failure notifications
 - Granular reusable roles with explicit per-user Allow and Deny permission overrides
 - Permission-aware navigation backed by authoritative API enforcement
 - User account activation, role assignment, effective-permission preview, and final-admin protection
+- Public account registration with optional administrator approval, plus a single administrator proxy slot
+- Dense equipment and live-equipment tables with server-side page sizes from 25 to 200 rows
+- Release version polling, refresh notification, and administrator rollback requests through a deployment webhook
 - Calibration scheduling, start, completion, cancellation, result, provider, certificate, and next-due tracking
 - Preventive, corrective, and inspection maintenance work orders with technician, vendor, resolution, cost, and return-to-service outcome
 - Daily calibration and maintenance reminder notifications through Celery Beat
@@ -128,7 +143,7 @@ Run the complete HTTP checkout and return smoke test:
 .\scripts\smoke-custody.ps1
 ```
 
-It creates an available device and borrower, checks the device out to an external site, verifies its status and custodian, returns it to the lab, verifies the final snapshot, and confirms both movement records.
+It creates an available device and borrower, checks the device out to an external site, verifies its status and owner, returns it to the lab, verifies the final snapshot, and confirms both movement records.
 
 ## Data Exchange API smoke test
 

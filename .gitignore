@@ -32,5 +32,6 @@ Thumbs.db
 
 # Logs and temporary files
 *.log
+celerybeat-schedule*
 tmp/
 temp/

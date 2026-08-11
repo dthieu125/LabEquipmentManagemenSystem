@@ -19,6 +19,7 @@ from apps.common.services import record_audit
 from apps.data_exchange.models import ExportJob, ImportJob, ImportMode, JobStatus
 from apps.inventory.models import (
     CustomFieldDefinition,
+    CustomFieldScope,
     CustomFieldType,
     Equipment,
     EquipmentCategory,
@@ -30,6 +31,16 @@ from apps.notifications.models import NotificationLevel
 from apps.notifications.services import create_notification
 
 IGNORE_FIELD = "__ignore__"
+
+CUSTOM_FIELD_KEY_PATTERN = re.compile(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$")
+
+
+def _custom_field_key(target: str) -> str | None:
+    if not target.startswith("custom."):
+        return None
+    key = target.removeprefix("custom.")
+    return key if CUSTOM_FIELD_KEY_PATTERN.fullmatch(key) else None
+
 
 CORE_IMPORT_FIELDS: dict[str, str] = {
     "equipment_id": "Equipment ID",
@@ -54,7 +65,7 @@ CORE_EXPORT_FIELDS: dict[str, str] = {
     "status": "Status",
     "location": "Location",
     "current_external_location": "External Location",
-    "custodian_email": "Custodian Email",
+    "owner_email": "Owner Email",
     "description": "Description",
     "condition_notes": "Condition Notes",
     "created_at": "Created At",
@@ -70,7 +81,7 @@ DEFAULT_EXPORT_FIELDS = [
     "serial_number",
     "status",
     "location",
-    "custodian_email",
+    "owner_email",
 ]
 
 HEADER_ALIASES: dict[str, str] = {
@@ -93,6 +104,10 @@ HEADER_ALIASES: dict[str, str] = {
     "locationcode": "location",
     "locationname": "location",
     "currentlocation": "location",
+    "owner": "owner_email",
+    "owneremail": "owner_email",
+    "custodian": "owner_email",
+    "custodianemail": "owner_email",
     "description": "description",
     "condition": "condition_notes",
     "conditionnotes": "condition_notes",
@@ -256,7 +271,11 @@ def validate_column_mapping(job: ImportJob, mapping: Mapping[str, Any]) -> dict[
     normalized_mapping = {
         source: str(mapping.get(source, IGNORE_FIELD)) for source in job.source_columns
     }
-    invalid_targets = set(normalized_mapping.values()) - allowed_targets
+    invalid_targets = {
+        target
+        for target in set(normalized_mapping.values())
+        if target not in allowed_targets and _custom_field_key(target) is None
+    }
     if invalid_targets:
         raise serializers.ValidationError(
             {"column_mapping": f"Unknown target fields: {', '.join(sorted(invalid_targets))}."}
@@ -274,6 +293,37 @@ def validate_column_mapping(job: ImportJob, mapping: Mapping[str, Any]) -> dict[
             {"column_mapping": "Map one source column to Equipment ID."}
         )
     return normalized_mapping
+
+
+def ensure_custom_field_definitions(mapping: Mapping[str, Any]) -> list[str]:
+    """Create missing custom fields referenced by a column mapping and return their keys."""
+    keys = {
+        key for target in mapping.values() if (key := _custom_field_key(str(target))) is not None
+    }
+    if not keys:
+        return []
+    existing: dict[str, CustomFieldDefinition] = {
+        item.field_key: item for item in CustomFieldDefinition.objects.filter(field_key__in=keys)
+    }
+    created: list[str] = []
+    for key in sorted(keys):
+        definition = existing.get(key)
+        if definition is None:
+            CustomFieldDefinition.objects.create(
+                field_key=key,
+                label=key.replace("_", " ").replace("-", " ").title(),
+                field_type=CustomFieldType.TEXT,
+                scope=CustomFieldScope.GLOBAL,
+                required=False,
+                is_reusable=True,
+                is_active=True,
+            )
+            created.append(key)
+        elif not definition.is_active:
+            definition.is_active = True
+            definition.save(update_fields=("is_active", "updated_at"))
+            created.append(key)
+    return created
 
 
 def _lookup_category(raw_value: Any) -> EquipmentCategory:
@@ -539,7 +589,7 @@ def validate_export_fields(fields: Iterable[Any]) -> list[str]:
 
 def equipment_export_queryset(filters: Mapping[str, Any]) -> QuerySet[Equipment]:
     queryset = (
-        Equipment.objects.select_related("category", "current_location", "current_custodian")
+        Equipment.objects.select_related("category", "current_location", "owner")
         .prefetch_related("custom_values__field_definition")
         .all()
     )
@@ -551,8 +601,8 @@ def equipment_export_queryset(filters: Mapping[str, Any]) -> QuerySet[Equipment]
         queryset = queryset.filter(status=filters["status"])
     if filters.get("current_location"):
         queryset = queryset.filter(current_location_id=filters["current_location"])
-    if filters.get("current_custodian"):
-        queryset = queryset.filter(current_custodian_id=filters["current_custodian"])
+    if filters.get("owner"):
+        queryset = queryset.filter(owner_id=filters["owner"])
     search = str(filters.get("search", "")).strip()
     if search:
         queryset = queryset.filter(
@@ -598,7 +648,7 @@ def _equipment_export_value(equipment: Equipment, field_name: str) -> Any:
         "status": equipment.status,
         "location": equipment.current_location.code if equipment.current_location else "",
         "current_external_location": equipment.current_external_location,
-        "custodian_email": equipment.current_custodian.email if equipment.current_custodian else "",
+        "owner_email": equipment.owner.email if equipment.owner else "",
         "description": equipment.description,
         "condition_notes": equipment.condition_notes,
         "created_at": equipment.created_at,

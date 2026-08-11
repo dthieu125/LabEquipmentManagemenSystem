@@ -38,3 +38,29 @@ Point a temporary application instance at the restored database, run the health 
 ## Monitoring
 
 Monitor `/api/v1/health/`, HTTP error rates and latency, Celery task failures, queue depth, PostgreSQL capacity, Redis availability, disk use for media files, and backup completion. Alert on repeated reminder-task failures because missed servicing deadlines can affect lab compliance.
+
+## Release updates and rollback
+
+Every deploy must use one immutable release identifier (normally the Git commit SHA or a signed image tag) for
+`APP_VERSION`, `APP_BUILD_SHA`, and the frontend build argument `VITE_APP_VERSION`. Set
+`APP_PREVIOUS_STABLE_VERSION` to the last known-good identifier and set `APP_DEPLOYED_AT` to the deployment time.
+
+The browser polls `GET /api/v1/release/`. When the server identifier differs from the version embedded in the
+loaded frontend bundle, users see a refresh dialog. This avoids forcing a refresh while they are editing a record.
+Frontend HTML is marked no-cache while hashed assets remain immutable.
+
+Backend source cannot be safely hot-swapped inside a running Python process. Production updates therefore require a
+rolling or blue-green replacement behind the reverse proxy: start the new image, run migrations, wait for health
+checks, shift traffic, and then drain the old image. This gives users no planned downtime and makes rollback safe.
+
+To enable the admin **Roll Back to Previous Stable Version** action, configure
+`DEPLOYMENT_ROLLBACK_WEBHOOK_URL` and optionally `DEPLOYMENT_ROLLBACK_WEBHOOK_TOKEN`. The webhook is an external
+deployment controller (GitHub Actions, Kubernetes, ECS, or another orchestrator) and must:
+
+1. authenticate and authorize the request;
+2. verify that the target equals an approved immutable release;
+3. deploy it using the same health-check and traffic-switch procedure; and
+4. update `APP_VERSION` and `APP_PREVIOUS_STABLE_VERSION` after success.
+
+The application never checks out source code or restarts itself as part of a rollback. It records every accepted
+request in the audit log and users are notified by the normal version polling flow when the rollback is active.

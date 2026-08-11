@@ -13,6 +13,7 @@ from rest_framework.serializers import BaseSerializer
 
 from apps.accounts.models import User
 from apps.accounts.permissions import HasBusinessPermission
+from apps.common.pagination import ConfigurablePageNumberPagination
 from apps.common.services import record_audit
 from apps.inventory.models import (
     CustomFieldDefinition,
@@ -103,6 +104,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet[CustomFieldDefinition])
 
 class EquipmentViewSet(viewsets.ModelViewSet[Equipment]):
     serializer_class = EquipmentSerializer
+    pagination_class = ConfigurablePageNumberPagination
     permission_classes = (IsAuthenticated, HasBusinessPermission)
     permission_map: ClassVar[dict[str, str]] = {
         "list": "equipment.view",
@@ -118,7 +120,7 @@ class EquipmentViewSet(viewsets.ModelViewSet[Equipment]):
         "category": ("exact",),
         "status": ("exact", "in"),
         "current_location": ("exact",),
-        "current_custodian": ("exact",),
+        "owner": ("exact",),
     }
     search_fields = (
         "equipment_id",
@@ -142,7 +144,7 @@ class EquipmentViewSet(viewsets.ModelViewSet[Equipment]):
             Equipment.objects.select_related(
                 "category",
                 "current_location",
-                "current_custodian",
+                "owner",
             )
             .prefetch_related("custom_values__field_definition")
             .all()
@@ -205,7 +207,7 @@ class EquipmentViewSet(viewsets.ModelViewSet[Equipment]):
             Equipment.objects.select_related(
                 "category",
                 "current_location",
-                "current_custodian",
+                "owner",
             ).prefetch_related("custom_values__field_definition"),
             **{self.lookup_field: kwargs[lookup_url_kwarg]},
         )

@@ -183,12 +183,12 @@ class Equipment(UUIDModel, TimeStampedModel):
         db_index=True,
     )
     current_external_location = models.CharField(max_length=250, blank=True, db_index=True)
-    current_custodian = models.ForeignKey(
+    owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="custodied_equipment",
+        related_name="owned_equipment",
         db_index=True,
     )
     description = models.TextField(blank=True)

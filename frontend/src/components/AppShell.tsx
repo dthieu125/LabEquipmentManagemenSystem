@@ -6,6 +6,7 @@ import { useLocation } from 'wouter'
 import { visibleNavigationItems } from '../config/navigation'
 import { useAuth } from '../auth/useAuth'
 import { apiClient, getApiErrorMessage, type PaginatedResponse } from '../api/client'
+import { ReleaseUpdateNotice } from './ReleaseUpdateNotice'
 import { useRealtime } from '../realtime/useRealtime'
 import type { NotificationRecord, NotificationStatistics } from '../types/realtime'
 
@@ -101,6 +102,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <Layout className="app-layout">
+      <ReleaseUpdateNotice />
       <Sider
         breakpoint="lg"
         collapsedWidth={72}

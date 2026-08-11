@@ -1,9 +1,12 @@
 from typing import Any
 
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
 
 from apps.accounts.models import (
+    AdminProxyDesignation,
     BusinessPermission,
     PermissionOverrideEffect,
     Role,
@@ -15,12 +18,16 @@ from apps.accounts.models import (
 from apps.accounts.services import (
     effective_permissions,
     ensure_final_administrator,
+    is_admin_proxy,
+    is_administrator,
 )
 
 
 class CurrentUserSerializer(serializers.ModelSerializer[User]):
     permissions = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
+    is_administrator = serializers.SerializerMethodField()
+    is_admin_proxy = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -32,6 +39,8 @@ class CurrentUserSerializer(serializers.ModelSerializer[User]):
             "last_name",
             "is_staff",
             "is_superuser",
+            "is_administrator",
+            "is_admin_proxy",
             "permissions",
             "roles",
         )
@@ -46,6 +55,103 @@ class CurrentUserSerializer(serializers.ModelSerializer[User]):
             .order_by("role__name")
             .values_list("role__name", flat=True)
         )
+
+    def get_is_administrator(self, instance: User) -> bool:
+        return is_administrator(instance)
+
+    def get_is_admin_proxy(self, instance: User) -> bool:
+        return is_admin_proxy(instance)
+
+
+class RegistrationSerializer(serializers.ModelSerializer[User]):
+    password = serializers.CharField(write_only=True, min_length=8, trim_whitespace=False)
+    password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+    requires_approval = serializers.SerializerMethodField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "email",
+            "display_name",
+            "first_name",
+            "last_name",
+            "password",
+            "password_confirm",
+            "requires_approval",
+        )
+        read_only_fields = ("id", "requires_approval")
+
+    def validate_email(self, value: str) -> str:
+        return value.strip().lower()
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        attrs = super().validate(attrs)
+        if attrs["password"] != attrs.pop("password_confirm"):
+            raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
+        candidate = User(
+            email=attrs.get("email", ""),
+            display_name=attrs.get("display_name", ""),
+            first_name=attrs.get("first_name", ""),
+            last_name=attrs.get("last_name", ""),
+        )
+        validate_password(attrs["password"], user=candidate)
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data: dict[str, Any]) -> User:
+        password = validated_data.pop("password")
+        auto_activate = settings.SELF_REGISTRATION_AUTO_ACTIVATE
+        user = User.objects.create_user(
+            password=password,
+            is_active=auto_activate,
+            **validated_data,
+        )
+        if auto_activate:
+            viewer = Role.objects.filter(name="Viewer", is_active=True).first()
+            if viewer is not None:
+                UserRole.objects.create(user=user, role=viewer)
+        return user
+
+    def get_requires_approval(self, instance: User) -> bool:
+        return not instance.is_active
+
+
+class AdminProxySerializer(serializers.ModelSerializer[AdminProxyDesignation]):
+    user_id = serializers.UUIDField(source="user.id", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True)
+    display_name = serializers.CharField(source="user.display_name", read_only=True)
+    delegated_by_email = serializers.EmailField(source="delegated_by.email", read_only=True)
+
+    class Meta:
+        model = AdminProxyDesignation
+        fields = (
+            "user_id",
+            "email",
+            "display_name",
+            "delegated_by_email",
+            "assigned_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class AdminProxyAssignmentSerializer(serializers.Serializer[dict[str, Any]]):
+    user_id = serializers.PrimaryKeyRelatedField(
+        source="user",
+        queryset=User.objects.filter(is_active=True),
+    )
+
+    def validate_user(self, value: User) -> User:
+        request = self.context["request"]
+        actor = request.user
+        if value.pk == actor.pk:
+            raise serializers.ValidationError("Select another active user as the proxy.")
+        if is_administrator(value):
+            raise serializers.ValidationError(
+                "This user already has permanent administrator access."
+            )
+        return value
 
 
 class UserDirectorySerializer(serializers.ModelSerializer[User]):
@@ -158,6 +264,7 @@ class AccessUserSerializer(serializers.ModelSerializer[User]):
         required=False,
     )
     effective_permissions = serializers.SerializerMethodField()
+    is_admin_proxy = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, min_length=10)
 
     class Meta:
@@ -171,6 +278,7 @@ class AccessUserSerializer(serializers.ModelSerializer[User]):
             "is_active",
             "is_staff",
             "is_superuser",
+            "is_admin_proxy",
             "password",
             "role_ids",
             "roles",
@@ -198,6 +306,9 @@ class AccessUserSerializer(serializers.ModelSerializer[User]):
 
     def get_effective_permissions(self, instance: User) -> list[str]:
         return sorted(effective_permissions(instance))
+
+    def get_is_admin_proxy(self, instance: User) -> bool:
+        return is_admin_proxy(instance)
 
     def validate_permission_overrides(self, value: dict[str, Any]) -> dict[str, Any]:
         unknown = set(value) - set(BusinessPermission.objects.values_list("key", flat=True))

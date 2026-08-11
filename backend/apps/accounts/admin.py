@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from apps.accounts.models import BusinessPermission, Role, User
+from apps.accounts.models import AdminProxyDesignation, BusinessPermission, Role, User
 
 
 @admin.register(User)
@@ -42,3 +42,4 @@ class UserAdmin(DjangoUserAdmin):
 
 admin.site.register(BusinessPermission)
 admin.site.register(Role)
+admin.site.register(AdminProxyDesignation)

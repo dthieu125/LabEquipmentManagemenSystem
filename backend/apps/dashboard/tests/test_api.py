@@ -26,7 +26,7 @@ def test_dashboard_summarizes_inventory_custody_locations_and_activity(
     location: Location,
 ) -> None:
     equipment.status = EquipmentStatus.CHECKED_OUT
-    equipment.current_custodian = borrower
+    equipment.owner = borrower
     equipment.current_location = None
     equipment.current_external_location = "Customer Site A"
     equipment.save()
@@ -60,12 +60,16 @@ def test_dashboard_summarizes_inventory_custody_locations_and_activity(
         "inside_lab_equipment": 1,
         "unassigned_equipment": 0,
         "category_count": 1,
+        "owner_count": 1,
         "active_borrowers": 1,
         "overdue_transactions": 1,
     }
-    assert response.json()["custodians"][0]["email"] == borrower.email
-    assert (
-        response.json()["custodians"][0]["equipment"][0]["equipment_id"] == equipment.equipment_id
-    )
+    assert response.json()["owners"][0]["email"] == borrower.email
+    assert response.json()["owners"][0]["equipment"][0]["equipment_id"] == equipment.equipment_id
+    assert response.json()["by_owner"][0] == {
+        "owner_id": str(borrower.id),
+        "label": borrower.display_name or borrower.get_full_name() or borrower.email,
+        "count": 1,
+    }
     assert response.json()["by_location"][0]["label"] == location.name
     assert response.json()["recent_activity"][0]["action"] == "equipment.checked_out"

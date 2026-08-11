@@ -1,0 +1,6 @@
+equipment_id,name,category,manufacturer,model,serial_number,status,location,inventory_tag,acquisition_cost,remarks
+EQ-AN-0007,Water Bath,ANALYTICAL,Memmert,WNB 22,WNB22-1154,available,MAIN-LAB,INV-2024-0057,12000000,Deep water bath for sample incubation
+EQ-MI-0004,Inverted Microscope,MICROSCOPY,Leica,DMI1,DMI1-8842,available,CLEAN-ROOM,INV-2024-0058,185000000,Cell culture microscope
+EQ-CF-0004,Ultracentrifuge,CENTRIFUGE,Beckman Coulter,Optima XE-100,XE100-2205,available,MAIN-LAB,INV-2025-0009,960000000,High-speed ultracentrifuge
+EQ-PC-0004,GPU Workstation,COMPUTER,ASUS,Pro WS WRX90E,WRX90-5520,available,STORAGE-A,INV-2025-0010,85000000,Machine learning workstation
+EQ-MS-0004,Logic Analyzer,MEASUREMENT,Keysight,1689A,1689A-4471,available,MAIN-LAB,INV-2025-0011,260000000,128-channel logic analyzer

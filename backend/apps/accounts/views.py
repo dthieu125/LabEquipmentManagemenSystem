@@ -1,23 +1,28 @@
 from typing import Any, ClassVar, cast
 
+from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, QuerySet
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.generics import ListAPIView, RetrieveAPIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.generics import CreateAPIView, ListAPIView, RetrieveAPIView
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.accounts.models import BusinessPermission, Role, User
+from apps.accounts.models import AdminProxyDesignation, BusinessPermission, Role, User
 from apps.accounts.permissions import HasBusinessPermission
 from apps.accounts.serializers import (
     AccessUserSerializer,
+    AdminProxyAssignmentSerializer,
+    AdminProxySerializer,
     BusinessPermissionSerializer,
     CurrentUserSerializer,
+    RegistrationSerializer,
     RoleSerializer,
     UserDirectorySerializer,
 )
-from apps.accounts.services import audit_access_change, has_capability
+from apps.accounts.services import audit_access_change, has_capability, is_administrator
 
 
 def _require_field_capability(
@@ -39,6 +44,89 @@ class CurrentUserView(RetrieveAPIView[User]):
     def get_object(self) -> User:
         request: Request = self.request
         return request.user  # type: ignore[return-value]
+
+
+class RegistrationView(CreateAPIView[User]):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    serializer_class = RegistrationSerializer
+
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        if not settings.SELF_REGISTRATION_ENABLED:
+            return Response(
+                {"detail": "Account registration is currently disabled."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().create(request, *args, **kwargs)
+
+
+class AdminProxyView(RetrieveAPIView[AdminProxyDesignation]):
+    permission_classes = (IsAuthenticated,)
+    serializer_class = AdminProxySerializer
+
+    def _require_administrator(self) -> User:
+        actor = cast(User, self.request.user)
+        if not is_administrator(actor):
+            raise PermissionDenied("Only a permanent administrator can manage the admin proxy.")
+        return actor
+
+    def get_object(self) -> AdminProxyDesignation:
+        self._require_administrator()
+        designation = AdminProxyDesignation.objects.select_related("user", "delegated_by").first()
+        if designation is None:
+            raise AdminProxyDesignation.DoesNotExist
+        return designation
+
+    def retrieve(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        self._require_administrator()
+        designation = AdminProxyDesignation.objects.select_related("user", "delegated_by").first()
+        if designation is None:
+            return Response({"proxy": None})
+        return Response({"proxy": self.get_serializer(designation).data})
+
+    @transaction.atomic
+    def put(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        actor = self._require_administrator()
+        assignment = AdminProxyAssignmentSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        assignment.is_valid(raise_exception=True)
+        proxy_user = assignment.validated_data["user"]
+        AdminProxyDesignation.objects.select_for_update().filter(singleton=1).delete()
+        designation = AdminProxyDesignation.objects.create(
+            singleton=1,
+            user=proxy_user,
+            delegated_by=actor,
+        )
+        audit_access_change(
+            actor=actor,
+            target=proxy_user,
+            action="access.admin_proxy_assigned",
+            changes={"delegated_by": actor.email},
+        )
+        return Response({"proxy": self.get_serializer(designation).data})
+
+    @transaction.atomic
+    def delete(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        actor = self._require_administrator()
+        designation = (
+            AdminProxyDesignation.objects.select_for_update()
+            .select_related("user")
+            .filter(singleton=1)
+            .first()
+        )
+        if designation is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        proxy_user = designation.user
+        designation.delete()
+        audit_access_change(
+            actor=actor,
+            target=proxy_user,
+            action="access.admin_proxy_revoked",
+            changes={"revoked_by": actor.email},
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class UserDirectoryView(ListAPIView[User]):

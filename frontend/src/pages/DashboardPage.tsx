@@ -5,6 +5,7 @@ import {
   ReloadOutlined,
   SafetyCertificateOutlined,
   TeamOutlined,
+  UserOutlined,
 } from '@ant-design/icons'
 import { Button, Card, Col, Empty, Progress, Row, Space, Statistic, Table, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -12,7 +13,7 @@ import { useLocation } from 'wouter'
 
 import { apiClient, getApiErrorMessage } from '../api/client'
 import { useRealtime } from '../realtime/useRealtime'
-import type { DashboardBreakdown, DashboardCustodian, DashboardSummary } from '../types/dashboard'
+import type { DashboardBreakdown, DashboardOwner, DashboardSummary } from '../types/dashboard'
 
 const { Paragraph, Text, Title } = Typography
 
@@ -25,13 +26,15 @@ const emptyDashboard: DashboardSummary = {
     inside_lab_equipment: 0,
     unassigned_equipment: 0,
     category_count: 0,
+    owner_count: 0,
     active_borrowers: 0,
     overdue_transactions: 0,
   },
   by_status: [],
   by_category: [],
   by_location: [],
-  custodians: [],
+  by_owner: [],
+  owners: [],
   recent_activity: [],
   generated_at: '',
 }
@@ -41,7 +44,7 @@ function BreakdownList({ data, total }: { data: DashboardBreakdown[]; total: num
   return (
     <Space orientation="vertical" size={14} className="full-width">
       {data.map((item) => (
-        <div className="dashboard-breakdown" key={`${item.label}-${item.status ?? item.location_id ?? item.category_id}`}>
+        <div className="dashboard-breakdown" key={`${item.label}-${item.status ?? item.location_id ?? item.category_id ?? item.owner_id}`}>
           <div><Text>{item.label}</Text><Text strong>{item.count}</Text></div>
           <Progress percent={total ? Math.round((item.count / total) * 100) : 0} showInfo={false} size="small" />
         </div>
@@ -86,7 +89,7 @@ export function DashboardPage() {
       <div className="page-title-row">
         <div>
           <Title level={2}>Dashboard</Title>
-          <Paragraph type="secondary">Live inventory, custody, location, and recent activity overview.</Paragraph>
+          <Paragraph type="secondary">Live inventory, ownership, custody, location, and recent activity overview.</Paragraph>
         </div>
         <Space>
           <Tag color={realtimeStatus === 'connected' ? 'success' : 'warning'}>
@@ -102,24 +105,25 @@ export function DashboardPage() {
         <Col xs={12} md={8} xl={4}><Card onClick={() => navigate('/borrow-return')} className="dashboard-metric-card"><Statistic title="Checked Out" value={metrics.checked_out_equipment} prefix={<TeamOutlined />} /></Card></Col>
         <Col xs={12} md={8} xl={4}><Card onClick={() => navigate('/live-equipment')} className="dashboard-metric-card"><Statistic title="Outside Lab" value={metrics.outside_lab_equipment} prefix={<EnvironmentOutlined />} /></Card></Col>
         <Col xs={12} md={8} xl={4}><Card onClick={() => navigate('/borrow-return')} className="dashboard-metric-card"><Statistic title="Overdue" value={metrics.overdue_transactions} prefix={<ClockCircleOutlined />} styles={{ content: { color: metrics.overdue_transactions ? '#cf1322' : undefined } }} /></Card></Col>
-        <Col xs={12} md={8} xl={4}><Card className="dashboard-metric-card"><Statistic title="Categories" value={metrics.category_count} /></Card></Col>
+        <Col xs={12} md={8} xl={4}><Card onClick={() => navigate('/equipment')} className="dashboard-metric-card"><Statistic title="Owners" value={metrics.owner_count} prefix={<UserOutlined />} /></Card></Col>
       </Row>
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={8}><Card title="Equipment by Status" loading={loading}><BreakdownList data={dashboard.by_status} total={metrics.total_equipment} /></Card></Col>
-        <Col xs={24} xl={8}><Card title="Equipment by Category" loading={loading}><BreakdownList data={dashboard.by_category} total={metrics.total_equipment} /></Card></Col>
-        <Col xs={24} xl={8}><Card title="Equipment by Location" loading={loading}><BreakdownList data={dashboard.by_location} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Status" loading={loading}><BreakdownList data={dashboard.by_status} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Category" loading={loading}><BreakdownList data={dashboard.by_category} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Location" loading={loading}><BreakdownList data={dashboard.by_location} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Owner" loading={loading}><BreakdownList data={dashboard.by_owner} total={metrics.total_equipment} /></Card></Col>
       </Row>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={14}>
-          <Card title="Current Custodians" loading={loading}>
-            <Table<DashboardCustodian>
+          <Card title="Current Owners" loading={loading}>
+            <Table<DashboardOwner>
               rowKey="user_id"
-              dataSource={dashboard.custodians}
+              dataSource={dashboard.owners}
               pagination={{ pageSize: 5, showSizeChanger: false }}
               columns={[
-                { title: 'Custodian', render: (_, record) => <div className="equipment-name-cell"><Text strong>{record.name}</Text><Text type="secondary">{record.email}</Text></div> },
+                { title: 'Owner', render: (_, record) => <div className="equipment-name-cell"><Text strong>{record.name}</Text><Text type="secondary">{record.email}</Text></div> },
                 { title: 'Equipment', dataIndex: 'equipment_count', width: 100 },
                 { title: 'Devices and Destinations', render: (_, record) => <Space size={[4, 4]} wrap>{record.equipment.map((item) => <Tag key={item.id}>{item.equipment_id} · {item.destination}</Tag>)}</Space> },
               ]}

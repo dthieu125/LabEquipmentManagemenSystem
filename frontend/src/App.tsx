@@ -38,6 +38,9 @@ const CalibrationPage = lazy(() =>
 const MaintenancePage = lazy(() =>
   import('./pages/MaintenancePage').then((module) => ({ default: module.MaintenancePage })),
 )
+const SystemSettingsPage = lazy(() =>
+  import('./pages/SystemSettingsPage').then((module) => ({ default: module.SystemSettingsPage })),
+)
 
 function AuthenticatedApplication() {
   const { user, loading } = useAuth()
@@ -70,6 +73,7 @@ function AuthenticatedApplication() {
             <Route path="/calibration" component={CalibrationPage} />
             <Route path="/maintenance" component={MaintenancePage} />
             <Route path="/users" component={UsersRolesPage} />
+            <Route path="/settings" component={SystemSettingsPage} />
             <Route path="/import">
               <DataExchangePage initialTab="import" />
             </Route>
@@ -88,6 +92,7 @@ function AuthenticatedApplication() {
                     'calibration',
                     'maintenance',
                     'users',
+                    'settings',
                     'import',
                     'exports',
                     'phase-plan',

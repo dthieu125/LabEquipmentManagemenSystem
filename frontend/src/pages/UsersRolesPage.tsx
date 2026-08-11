@@ -1,11 +1,13 @@
 import {
   EditOutlined,
+  CrownOutlined,
   KeyOutlined,
   PlusOutlined,
   ReloadOutlined,
   SafetyOutlined,
   TeamOutlined,
   UserOutlined,
+  UserSwitchOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
@@ -33,6 +35,8 @@ import { apiClient, fetchAll, getApiErrorMessage, type PaginatedResponse } from 
 import { useAuth } from '../auth/useAuth'
 import type {
   AccessUser,
+  AdminProxy,
+  AdminProxyResponse,
   BusinessPermission,
   PermissionOverrideEffect,
   RoleSummary,
@@ -76,6 +80,8 @@ export function UsersRolesPage() {
   const [editingRole, setEditingRole] = useState<RoleSummary | null>(null)
   const [roleModalOpen, setRoleModalOpen] = useState(false)
   const [overrides, setOverrides] = useState<Record<string, OverrideValue>>({})
+  const [adminProxy, setAdminProxy] = useState<AdminProxy | null>(null)
+  const [proxyBusy, setProxyBusy] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -87,20 +93,25 @@ export function UsersRolesPage() {
       const permissionPromise = canManagePermissions
         ? fetchAll<BusinessPermission>('/auth/permissions/')
         : Promise.resolve([])
-      const [userResponse, roleData, permissionData] = await Promise.all([
+      const proxyPromise = currentUser?.is_administrator
+        ? apiClient.get<AdminProxyResponse>('/auth/admin-proxy/')
+        : Promise.resolve({ data: { proxy: null } })
+      const [userResponse, roleData, permissionData, proxyResponse] = await Promise.all([
         userPromise,
         rolePromise,
         permissionPromise,
+        proxyPromise,
       ])
       setUsers(userResponse.data.results)
       setRoles(roleData)
       setPermissions(permissionData)
+      setAdminProxy(proxyResponse.data.proxy)
     } catch (error) {
       message.error(getApiErrorMessage(error))
     } finally {
       setLoading(false)
     }
-  }, [canManagePermissions, canManageRoles])
+  }, [canManagePermissions, canManageRoles, currentUser])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -210,6 +221,36 @@ export function UsersRolesPage() {
     }
   }
 
+  const assignAdminProxy = async (userId: string) => {
+    setProxyBusy(true)
+    try {
+      const response = await apiClient.put<AdminProxyResponse>('/auth/admin-proxy/', {
+        user_id: userId,
+      })
+      setAdminProxy(response.data.proxy)
+      message.success('Administrator proxy assigned. The user now has delegated admin access.')
+      await loadData()
+    } catch (error) {
+      message.error(getApiErrorMessage(error))
+    } finally {
+      setProxyBusy(false)
+    }
+  }
+
+  const revokeAdminProxy = async () => {
+    setProxyBusy(true)
+    try {
+      await apiClient.delete('/auth/admin-proxy/')
+      setAdminProxy(null)
+      message.success('Administrator proxy access revoked.')
+      await loadData()
+    } catch (error) {
+      message.error(getApiErrorMessage(error))
+    } finally {
+      setProxyBusy(false)
+    }
+  }
+
   const userColumns: ColumnsType<AccessUser> = [
     {
       title: 'User',
@@ -222,7 +263,7 @@ export function UsersRolesPage() {
     },
     {
       title: 'Roles',
-      render: (_, record) => <Space size={[4, 4]} wrap>{record.roles.length ? record.roles.map((role) => <Tag key={role.id} color="blue">{role.name}</Tag>) : <Tag>Unassigned</Tag>}</Space>,
+      render: (_, record) => <Space size={[4, 4]} wrap>{record.roles.length ? record.roles.map((role) => <Tag key={role.id} color="blue">{role.name}</Tag>) : <Tag>Unassigned</Tag>}{record.is_admin_proxy && <Tag icon={<CrownOutlined />} color="gold">Admin Proxy</Tag>}</Space>,
     },
     { title: 'Effective Permissions', dataIndex: 'effective_permissions', width: 180, render: (value: string[]) => `${value.length} granted` },
     { title: 'Status', dataIndex: 'is_active', width: 110, render: (value: boolean) => <Tag color={value ? 'success' : 'default'}>{value ? 'Active' : 'Inactive'}</Tag> },
@@ -268,13 +309,56 @@ export function UsersRolesPage() {
   ]
 
   const userPanel = (
-    <Card>
+    <Space orientation="vertical" size={16} className="full-width">
+      {currentUser?.is_administrator && (
+        <Card
+          title={<Space><UserSwitchOutlined />Administrator Proxy</Space>}
+          extra={adminProxy && (
+            <Button danger loading={proxyBusy} onClick={() => void revokeAdminProxy()}>
+              Revoke Proxy
+            </Button>
+          )}
+        >
+          <Alert
+            type="warning"
+            showIcon
+            message="Only one administrator proxy can be active at a time."
+            description="The proxy receives every application permission but cannot appoint another proxy. Permanent administrator status is not transferred."
+            className="access-rule-alert"
+          />
+          <Space wrap>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              aria-label="Administrator Proxy"
+              placeholder="Select an active user"
+              value={adminProxy?.user_id}
+              loading={proxyBusy}
+              className="admin-proxy-select"
+              options={users
+                .filter((candidate) => candidate.is_active && candidate.id !== currentUser.id && !candidate.is_superuser)
+                .map((candidate) => ({
+                  value: candidate.id,
+                  label: candidate.display_name || candidate.email,
+                }))}
+              onChange={(userId) => void assignAdminProxy(userId)}
+            />
+            {adminProxy && (
+              <Text type="secondary">
+                Delegated to {adminProxy.display_name || adminProxy.email} by {adminProxy.delegated_by_email}
+              </Text>
+            )}
+          </Space>
+        </Card>
+      )}
+      <Card>
       <div className="tab-action-row">
         <div><Title level={5}>Application Users</Title><Paragraph type="secondary">Assign roles and apply precise user-level Allow or Deny overrides.</Paragraph></div>
         {canManageUsers && <Button type="primary" icon={<PlusOutlined />} onClick={openCreateUser}>Add User</Button>}
       </div>
       <Table<AccessUser> rowKey="id" loading={loading} columns={userColumns} dataSource={users} scroll={{ x: 1000 }} pagination={{ pageSize: 50, showSizeChanger: false }} />
-    </Card>
+      </Card>
+    </Space>
   )
 
   return (

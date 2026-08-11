@@ -124,7 +124,7 @@ class ExportCreateSerializer(serializers.Serializer[Any]):
             "category",
             "status",
             "current_location",
-            "current_custodian",
+            "owner",
             "include_archived",
         }
         unknown = set(value) - allowed_fields
@@ -135,7 +135,7 @@ class ExportCreateSerializer(serializers.Serializer[Any]):
             normalized["search"] = serializers.CharField(max_length=200).run_validation(
                 value["search"]
             )
-        for field_name in ("category", "current_location", "current_custodian"):
+        for field_name in ("category", "current_location", "owner"):
             if value.get(field_name):
                 normalized[field_name] = str(
                     serializers.UUIDField().run_validation(value[field_name])

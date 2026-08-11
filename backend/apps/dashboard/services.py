@@ -48,23 +48,23 @@ def get_dashboard_summary() -> dict[str, Any]:
         .order_by("-count", "current_location__name")[:10]
     )
 
-    custodian_records = (
-        equipment.filter(current_custodian__isnull=False)
-        .select_related("current_custodian", "current_location")
-        .order_by("current_custodian__display_name", "equipment_id")
+    owner_records = (
+        equipment.filter(owner__isnull=False)
+        .select_related("owner", "current_location")
+        .order_by("owner__display_name", "equipment_id")
     )
-    custodians: dict[str, dict[str, Any]] = {}
-    for item in custodian_records:
-        custodian = item.current_custodian
-        if custodian is None:
+    owners: dict[str, dict[str, Any]] = {}
+    for item in owner_records:
+        owner = item.owner
+        if owner is None:
             continue
-        key = str(custodian.id)
-        entry = custodians.setdefault(
+        key = str(owner.id)
+        entry = owners.setdefault(
             key,
             {
                 "user_id": key,
-                "name": custodian.display_name or custodian.get_full_name() or custodian.email,
-                "email": custodian.email,
+                "name": owner.display_name or owner.get_full_name() or owner.email,
+                "email": owner.email,
                 "equipment": [],
             },
         )
@@ -77,10 +77,14 @@ def get_dashboard_summary() -> dict[str, Any]:
                 or (item.current_location.name if item.current_location else "Unassigned"),
             }
         )
-    custodian_list = sorted(
-        ({**entry, "equipment_count": len(entry["equipment"])} for entry in custodians.values()),
+    owner_list = sorted(
+        ({**entry, "equipment_count": len(entry["equipment"])} for entry in owners.values()),
         key=lambda entry: (-entry["equipment_count"], entry["name"]),
     )
+    by_owner = [
+        {"owner_id": entry["user_id"], "label": entry["name"], "count": entry["equipment_count"]}
+        for entry in owner_list
+    ]
 
     recent_activity = [
         {
@@ -107,6 +111,7 @@ def get_dashboard_summary() -> dict[str, Any]:
                 current_external_location="",
             ).count(),
             "category_count": equipment.values("category").distinct().count(),
+            "owner_count": equipment.filter(owner__isnull=False).values("owner").distinct().count(),
             "active_borrowers": active_custody.values("borrower").distinct().count(),
             "overdue_transactions": active_custody.filter(due_at__lt=timezone.now()).count(),
         },
@@ -128,7 +133,8 @@ def get_dashboard_summary() -> dict[str, Any]:
             }
             for item in by_location
         ],
-        "custodians": custodian_list,
+        "by_owner": by_owner,
+        "owners": owner_list,
         "recent_activity": recent_activity,
         "generated_at": timezone.now().isoformat(),
     }

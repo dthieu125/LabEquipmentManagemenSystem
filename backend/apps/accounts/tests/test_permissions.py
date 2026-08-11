@@ -3,6 +3,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import (
+    AdminProxyDesignation,
     BusinessPermission,
     PermissionOverrideEffect,
     Role,
@@ -151,3 +152,48 @@ def test_role_manager_cannot_assign_permissions_without_permission_capability(
 
     assert response.status_code == 403
     assert not Role.objects.filter(name="Escalated Role").exists()
+
+
+@pytest.mark.django_db
+def test_administrator_can_assign_replace_and_revoke_single_proxy(
+    api_client: APIClient,
+    user: User,
+    borrower: User,
+) -> None:
+    second_proxy = User.objects.create_user(
+        email="second-proxy@example.com",
+        password="test-password",
+    )
+    api_client.force_authenticate(user=user)
+    proxy_url = reverse("accounts:admin-proxy")
+
+    assigned = api_client.put(proxy_url, {"user_id": str(borrower.id)}, format="json")
+    replaced = api_client.put(proxy_url, {"user_id": str(second_proxy.id)}, format="json")
+
+    assert assigned.status_code == 200, assigned.json()
+    assert replaced.status_code == 200, replaced.json()
+    assert AdminProxyDesignation.objects.count() == 1
+    assert AdminProxyDesignation.objects.get().user == second_proxy
+    assert "settings.manage" in effective_permissions(second_proxy)
+    assert api_client.delete(proxy_url).status_code == 204
+    assert not AdminProxyDesignation.objects.exists()
+
+
+@pytest.mark.django_db
+def test_admin_proxy_cannot_delegate_another_proxy(
+    api_client: APIClient,
+    user: User,
+    borrower: User,
+) -> None:
+    AdminProxyDesignation.objects.create(user=borrower, delegated_by=user)
+    candidate = User.objects.create_user(email="candidate@example.com", password="test-password")
+    api_client.force_authenticate(user=borrower)
+
+    response = api_client.put(
+        reverse("accounts:admin-proxy"),
+        {"user_id": str(candidate.id)},
+        format="json",
+    )
+
+    assert response.status_code == 403
+    assert AdminProxyDesignation.objects.get().user == borrower

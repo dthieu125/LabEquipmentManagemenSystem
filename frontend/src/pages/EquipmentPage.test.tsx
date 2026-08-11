@@ -51,9 +51,9 @@ const equipment: Equipment = {
   current_external_location: '',
   location_name: location.name,
   location_type: 'lab',
-  current_custodian: null,
-  custodian_name: null,
-  custodian_email: null,
+  owner: null,
+  owner_name: null,
+  owner_email: null,
   description: '',
   condition_notes: '',
   custom_fields: { part_number: 'PN-3005-A' },
@@ -66,6 +66,7 @@ const equipment: Equipment = {
 describe('EquipmentPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.removeItem('lab-equipment.equipment-page-size')
     vi.mocked(fetchAll).mockImplementation(async (path: string) => {
       if (path.includes('categories')) return [category]
       if (path.includes('locations')) return [location]
@@ -91,6 +92,10 @@ describe('EquipmentPage', () => {
     expect(screen.getByText('Power Supplies')).toBeInTheDocument()
     expect(screen.getByText('Lab A')).toBeInTheDocument()
     expect(screen.getByText('Total Equipment')).toBeInTheDocument()
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/inventory/equipment/',
+      expect.objectContaining({ params: expect.objectContaining({ page_size: 100 }) }),
+    )
   })
 
   it('opens the add equipment workflow', async () => {

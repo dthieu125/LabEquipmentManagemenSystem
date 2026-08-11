@@ -34,7 +34,7 @@ Navigation items are hidden only for usability; the API independently enforces p
 ┌ Equipment by Category ───────────┐ ┌ Equipment by Location ─────────────┐
 │        chart                      │ │        chart                        │
 └───────────────────────────────────┘ └─────────────────────────────────────┘
-┌ Current Custodians ─────────────────────────┐ ┌ Recent Activity ─────────┐
+┌ Current Owners ──────────────────────────┐ ┌ Recent Activity ─────────┐
 │ Person | Equipment | Due | Destination      │ │ Time | Actor | Action     │
 └─────────────────────────────────────────────┘ └────────────────────────────┘
 ```

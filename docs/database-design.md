@@ -15,7 +15,7 @@ erDiagram
 
     EQUIPMENT_CATEGORY ||--o{ EQUIPMENT : classifies
     LOCATION ||--o{ EQUIPMENT : current_location
-    USER ||--o{ EQUIPMENT : current_custodian
+    USER ||--o{ EQUIPMENT : owner
     EQUIPMENT_CATEGORY ||--o{ CUSTOM_FIELD_DEFINITION : suggests
     CUSTOM_FIELD_DEFINITION ||--o{ CUSTOM_FIELD_OPTION : offers
     EQUIPMENT ||--o{ EQUIPMENT_CUSTOM_VALUE : owns
@@ -50,7 +50,7 @@ erDiagram
 | `status` | Controlled state, not a free-text location |
 | `current_location_id` | Nullable location reference |
 | `current_external_location` | Named destination when the device is outside managed lab locations |
-| `current_custodian_id` | Nullable user reference |
+| `owner_id` | Nullable user reference |
 | `version` | Incremented for optimistic concurrency checks |
 | `archived_at`, `archived_by_id` | Soft-delete/archive metadata |
 | `created_at`, `updated_at` | Timezone-aware audit timestamps |
@@ -107,7 +107,7 @@ Dashboard data is intentionally read from existing normalized records and denorm
 ## Index plan
 
 - Unique B-tree on `equipment_id` and user email.
-- B-tree indexes on status, category, location, current custodian, updated timestamp, due date, and next calibration date.
+- B-tree indexes on status, category, location, owner, updated timestamp, due date, and next calibration date.
 - Trigram indexes for equipment name, manufacturer, model, and serial search when PostgreSQL integration begins.
 - Composite/partial indexes for open checkout, overdue checkout, and active records.
 - Custom-value indexes are selected per data type and actual query measurements, not created indiscriminately.

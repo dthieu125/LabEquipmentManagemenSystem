@@ -195,6 +195,82 @@ def test_import_duplicate_modes(
 
 
 @pytest.mark.django_db
+def test_import_auto_creates_missing_custom_fields(
+    api_client: APIClient,
+    user: User,
+    category: EquipmentCategory,
+) -> None:
+    authenticate(api_client, user)
+    content = (
+        "Equipment ID,Name,Category,Inventory Tag,Acquisition Cost\n"
+        f"NEW-FIELD-1,Imported Device,{category.code},INV-2026-0001,12500000\n"
+    )
+
+    preview = upload_csv(api_client, content)
+    confirmed = confirm_import(
+        api_client,
+        preview.json()["id"],
+        {
+            "Equipment ID": "equipment_id",
+            "Name": "name",
+            "Category": "category",
+            "Inventory Tag": "custom.inventory_tag",
+            "Acquisition Cost": "custom.acquisition_cost",
+        },
+    )
+
+    assert confirmed.status_code == 200, confirmed.json()
+    assert confirmed.json()["status"] == JobStatus.COMPLETED
+    assert confirmed.json()["summary"]["created"] == 1
+
+    tag_field = CustomFieldDefinition.objects.get(field_key="inventory_tag")
+    cost_field = CustomFieldDefinition.objects.get(field_key="acquisition_cost")
+    assert tag_field.is_active is True
+    assert tag_field.scope == "global"
+
+    imported = Equipment.objects.get(equipment_id="NEW-FIELD-1")
+    assert (
+        EquipmentCustomValue.objects.get(
+            equipment=imported,
+            field_definition=tag_field,
+        ).text_value
+        == "INV-2026-0001"
+    )
+    assert (
+        EquipmentCustomValue.objects.get(
+            equipment=imported,
+            field_definition=cost_field,
+        ).text_value
+        == "12500000"
+    )
+
+
+@pytest.mark.django_db
+def test_import_rejects_invalid_new_custom_field_key(
+    api_client: APIClient,
+    user: User,
+    category: EquipmentCategory,
+) -> None:
+    authenticate(api_client, user)
+    content = f"Equipment ID,Name,Category,Odd Column\nBAD-KEY-1,Device,{category.code},Value\n"
+    preview = upload_csv(api_client, content)
+
+    invalid = confirm_import(
+        api_client,
+        preview.json()["id"],
+        {
+            "Equipment ID": "equipment_id",
+            "Name": "name",
+            "Category": "category",
+            "Odd Column": "custom.not a valid key",
+        },
+    )
+
+    assert invalid.status_code == 400
+    assert "Unknown target fields" in invalid.json()["column_mapping"][0]
+
+
+@pytest.mark.django_db
 def test_xlsx_preview_and_invalid_mapping(
     api_client: APIClient,
     user: User,

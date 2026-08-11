@@ -8,6 +8,8 @@ export interface CurrentUser {
   last_name: string
   is_staff: boolean
   is_superuser: boolean
+  is_administrator: boolean
+  is_admin_proxy: boolean
   permissions: string[]
   roles: string[]
 }

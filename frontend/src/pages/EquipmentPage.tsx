@@ -1,6 +1,8 @@
 import {
   AppstoreOutlined,
+  ColumnHeightOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
   EnvironmentOutlined,
   EyeOutlined,
@@ -8,14 +10,17 @@ import {
   ReloadOutlined,
   SearchOutlined,
   SettingOutlined,
+  UploadOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Col,
   Descriptions,
   Drawer,
+  Dropdown,
   Empty,
   Input,
   message,
@@ -48,6 +53,40 @@ import { equipmentStatusOptions, statusLabels } from '../types/inventory'
 
 const { Paragraph, Text, Title } = Typography
 
+const EQUIPMENT_PAGE_SIZE_KEY = 'lab-equipment.equipment-page-size'
+const equipmentPageSizeOptions = [25, 50, 100, 200]
+
+const EQUIPMENT_VISIBLE_COLUMNS_KEY = 'lab-equipment.visible-columns'
+const columnOptions: Array<{ key: string; title: string }> = [
+  { key: 'equipment_id', title: 'Equipment ID' },
+  { key: 'name', title: 'Name' },
+  { key: 'category', title: 'Category' },
+  { key: 'status', title: 'Status' },
+  { key: 'location', title: 'Location' },
+  { key: 'owner', title: 'Owner' },
+  { key: 'updated_at', title: 'Updated' },
+  { key: 'actions', title: 'Actions' },
+]
+const defaultVisibleColumns = columnOptions.map((option) => option.key)
+
+function initialVisibleColumns(): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(EQUIPMENT_VISIBLE_COLUMNS_KEY) ?? '')
+    if (Array.isArray(stored) && stored.length) {
+      const valid = stored.filter((key) => columnOptions.some((option) => option.key === key))
+      return valid.length ? valid : defaultVisibleColumns
+    }
+  } catch {
+    // fall through to defaults
+  }
+  return defaultVisibleColumns
+}
+
+function initialEquipmentPageSize(): number {
+  const stored = Number(localStorage.getItem(EQUIPMENT_PAGE_SIZE_KEY))
+  return equipmentPageSizeOptions.includes(stored) ? stored : 100
+}
+
 const statusColors: Record<EquipmentStatus, string> = {
   available: 'green',
   checked_out: 'blue',
@@ -79,7 +118,9 @@ export function EquipmentPage() {
     by_status: {},
   })
   const [loading, setLoading] = useState(true)
+  const [visibleColumns, setVisibleColumns] = useState<string[]>(initialVisibleColumns)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(initialEquipmentPageSize)
   const [total, setTotal] = useState(0)
   const [searchDraft, setSearchDraft] = useState('')
   const [search, setSearch] = useState('')
@@ -114,6 +155,7 @@ export function EquipmentPage() {
         apiClient.get<PaginatedResponse<Equipment>>('/inventory/equipment/', {
           params: {
             page,
+            page_size: pageSize,
             search: search || undefined,
             category: categoryFilter,
             status: statusFilter,
@@ -131,7 +173,7 @@ export function EquipmentPage() {
     } finally {
       setLoading(false)
     }
-  }, [categoryFilter, locationFilter, page, search, statusFilter])
+  }, [categoryFilter, locationFilter, page, pageSize, search, statusFilter])
 
   useEffect(() => {
     void loadMasterData()
@@ -189,8 +231,9 @@ export function EquipmentPage() {
     setFormOpen(true)
   }
 
-  const columns: ColumnsType<Equipment> = [
+  const allColumns: ColumnsType<Equipment> = [
     {
+      key: 'equipment_id',
       title: 'Equipment ID',
       dataIndex: 'equipment_id',
       width: 140,
@@ -202,6 +245,7 @@ export function EquipmentPage() {
       ),
     },
     {
+      key: 'name',
       title: 'Name',
       dataIndex: 'name',
       width: 240,
@@ -213,14 +257,16 @@ export function EquipmentPage() {
         </div>
       ),
     },
-    { title: 'Category', dataIndex: 'category_name', width: 170 },
+    { key: 'category', title: 'Category', dataIndex: 'category_name', width: 170 },
     {
+      key: 'status',
       title: 'Status',
       dataIndex: 'status',
       width: 150,
       render: (value: EquipmentStatus) => <Tag color={statusColors[value]}>{statusLabels[value]}</Tag>,
     },
     {
+      key: 'location',
       title: 'Location',
       dataIndex: 'location_name',
       width: 180,
@@ -233,20 +279,22 @@ export function EquipmentPage() {
       ),
     },
     {
-      title: 'Custodian',
-      dataIndex: 'custodian_name',
+      key: 'owner',
+      title: 'Owner',
+      dataIndex: 'owner_name',
       width: 170,
-      render: (value: string | null, record) => value || record.custodian_email || '—',
+      render: (value: string | null, record) => value || record.owner_email || '—',
     },
     {
+      key: 'updated_at',
       title: 'Updated',
       dataIndex: 'updated_at',
       width: 150,
       render: (value: string) => new Date(value).toLocaleDateString(),
     },
     {
-      title: 'Actions',
       key: 'actions',
+      title: 'Actions',
       width: 170,
       fixed: 'right',
       render: (_, record) => (
@@ -282,6 +330,46 @@ export function EquipmentPage() {
     },
   ]
 
+  const columns = columnOptions
+    .filter((option) => visibleColumns.includes(option.key))
+    .map((option) => allColumns.find((column) => column.key === option.key))
+    .filter((column): column is ColumnsType<Equipment>[number] => column !== undefined)
+
+  const toggleColumn = (key: string) => {
+    setVisibleColumns((current) => {
+      const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+      localStorage.setItem(EQUIPMENT_VISIBLE_COLUMNS_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
+  const columnVisibilityPanel = (
+    <Card size="small" className="column-visibility-panel" title="Visible columns">
+      <Space orientation="vertical" size={6} className="full-width">
+        <Checkbox
+          checked={visibleColumns.length === columnOptions.length}
+          indeterminate={visibleColumns.length > 0 && visibleColumns.length < columnOptions.length}
+          onChange={(event) => {
+            const next = event.target.checked ? defaultVisibleColumns : []
+            setVisibleColumns(next)
+            localStorage.setItem(EQUIPMENT_VISIBLE_COLUMNS_KEY, JSON.stringify(next))
+          }}
+        >
+          Select all
+        </Checkbox>
+        {columnOptions.map((option) => (
+          <Checkbox
+            key={option.key}
+            checked={visibleColumns.includes(option.key)}
+            onChange={() => toggleColumn(option.key)}
+          >
+            {option.title}
+          </Checkbox>
+        ))}
+      </Space>
+    </Card>
+  )
+
   return (
     <Space orientation="vertical" size={20} className="full-width">
       <div className="page-title-row">
@@ -291,7 +379,13 @@ export function EquipmentPage() {
             Search, maintain, and locate every laboratory device from one controlled inventory.
           </Paragraph>
         </div>
-        <Space>
+        <Space wrap>
+          <Button icon={<UploadOutlined />} onClick={() => navigate('/import')}>
+            Import
+          </Button>
+          <Button icon={<DownloadOutlined />} onClick={() => navigate('/exports')}>
+            Export
+          </Button>
           <Button icon={<SettingOutlined />} onClick={() => navigate('/equipment/settings')}>
             Inventory setup
           </Button>
@@ -311,22 +405,22 @@ export function EquipmentPage() {
         />
       )}
 
-      <Row gutter={[16, 16]}>
+      <Row gutter={[8, 8]} className="equipment-metrics-row">
         <Col xs={12} md={6}>
-          <Card><Statistic title="Total Equipment" value={statistics.total} prefix={<AppstoreOutlined />} /></Card>
+          <Card size="small"><Statistic title="Total Equipment" value={statistics.total} prefix={<AppstoreOutlined />} /></Card>
         </Col>
         <Col xs={12} md={6}>
-          <Card><Statistic title="Available" value={statistics.by_status.available ?? 0} styles={{ content: { color: '#16855b' } }} /></Card>
+          <Card size="small"><Statistic title="Available" value={statistics.by_status.available ?? 0} styles={{ content: { color: '#16855b' } }} /></Card>
         </Col>
         <Col xs={12} md={6}>
-          <Card><Statistic title="Checked Out" value={statistics.by_status.checked_out ?? 0} styles={{ content: { color: '#0b5cad' } }} /></Card>
+          <Card size="small"><Statistic title="Checked Out" value={statistics.by_status.checked_out ?? 0} styles={{ content: { color: '#0b5cad' } }} /></Card>
         </Col>
         <Col xs={12} md={6}>
-          <Card><Statistic title="Categories in Use" value={statistics.categories} /></Card>
+          <Card size="small"><Statistic title="Categories in Use" value={statistics.categories} /></Card>
         </Col>
       </Row>
 
-      <Card>
+      <Card className="equipment-table-card">
         <div className="equipment-toolbar">
           <Input
             allowClear
@@ -385,10 +479,15 @@ export function EquipmentPage() {
             }}
             options={locations.map((location) => ({ value: location.id, label: location.name }))}
           />
+          <Dropdown popupRender={() => columnVisibilityPanel} trigger={['click']}>
+            <Button icon={<ColumnHeightOutlined />}>Columns</Button>
+          </Dropdown>
           <Button icon={<ReloadOutlined />} onClick={() => void loadEquipment()} aria-label="Refresh" />
         </div>
 
         <Table<Equipment>
+          className="dense-equipment-table"
+          size="small"
           rowKey="id"
           columns={columns}
           dataSource={equipment}
@@ -398,10 +497,20 @@ export function EquipmentPage() {
           pagination={{
             current: page,
             total,
-            pageSize: 50,
-            showSizeChanger: false,
+            pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: equipmentPageSizeOptions,
+            showQuickJumper: total > pageSize,
             showTotal: (count, range) => `${range[0]}–${range[1]} of ${count} devices`,
-            onChange: setPage,
+            onChange: (nextPage, nextPageSize) => {
+              if (nextPageSize !== pageSize) {
+                setPageSize(nextPageSize)
+                localStorage.setItem(EQUIPMENT_PAGE_SIZE_KEY, String(nextPageSize))
+                setPage(1)
+                return
+              }
+              setPage(nextPage)
+            },
           }}
         />
       </Card>
@@ -445,7 +554,7 @@ export function EquipmentPage() {
               <Descriptions.Item label="Manufacturer">{viewingEquipment.manufacturer || '—'}</Descriptions.Item>
               <Descriptions.Item label="Model">{viewingEquipment.model || '—'}</Descriptions.Item>
               <Descriptions.Item label="Serial Number">{viewingEquipment.serial_number || '—'}</Descriptions.Item>
-              <Descriptions.Item label="Custodian">{viewingEquipment.custodian_name || viewingEquipment.custodian_email || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Owner">{viewingEquipment.owner_name || viewingEquipment.owner_email || '—'}</Descriptions.Item>
               <Descriptions.Item label="Version">{viewingEquipment.version}</Descriptions.Item>
               <Descriptions.Item label="Last Updated">{new Date(viewingEquipment.updated_at).toLocaleString()}</Descriptions.Item>
               <Descriptions.Item label="Description" span={2}>{viewingEquipment.description || '—'}</Descriptions.Item>

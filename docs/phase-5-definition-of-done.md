@@ -3,9 +3,9 @@
 Phase 5 is complete when:
 
 - Authenticated users land on an English operational Dashboard rather than a delivery placeholder.
-- Dashboard metrics include total, available, checked-out, inside-lab, outside-lab, unassigned, categories, active borrowers, and overdue transactions.
-- Dashboard breakdowns show equipment by status, category, and managed location.
-- Dashboard shows each current custodian, all devices held by that person, and their current destination.
+- Dashboard metrics include total, available, checked-out, inside-lab, outside-lab, unassigned, categories, owners, active borrowers, and overdue transactions.
+- Dashboard breakdowns show equipment by status, category, managed location, and owner.
+- Dashboard shows each current owner, all devices held by that person, and their current destination.
 - Recent audited inventory, custody, and data-exchange activity is visible.
 - Metric cards navigate users toward the relevant equipment, live list, or custody workspace.
 - Authenticated clients can connect to `/ws/events/` using a valid access JWT; anonymous/invalid clients are rejected.

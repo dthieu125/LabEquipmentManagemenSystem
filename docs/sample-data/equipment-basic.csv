@@ -1,0 +1,7 @@
+equipment_id,name,category,manufacturer,model,serial_number,status,location,description
+EQ-AN-0003,Benchtop Balance,ANALYTICAL,Sartorius,Quintix 5102-1S,QX5102-3041,available,MAIN-LAB,Analytical balance for sample weighing
+EQ-AN-0004,Automatic Titrator,ANALYTICAL,Metrohm,Titrando 905,TR905-1187,available,CHEM-LAB,Titration system for acid-base analysis
+EQ-MI-0002,Stereo Microscope,MICROSCOPY,Zeiss,Stemi 508,ST508-9923,available,CLEAN-ROOM,Inspection microscope
+EQ-CF-0002,Micro Centrifuge,CENTRIFUGE,Thermo Fisher,Heraeus Pico 21,PICO21-7712,available,MAIN-LAB,Small benchtop centrifuge
+EQ-PC-0002,Data Acquisition PC,COMPUTER,HP,Z2 G9 Tower,Z2G9-2210,available,STORAGE-A,Workstation for instrument control
+EQ-MS-0002,Oscilloscope,MEASUREMENT,Tektronix,MSO24,MSO24-5519,available,MAIN-LAB,4-channel mixed signal oscilloscope

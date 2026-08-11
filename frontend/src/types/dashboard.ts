@@ -6,6 +6,7 @@ export interface DashboardMetricSet {
   inside_lab_equipment: number
   unassigned_equipment: number
   category_count: number
+  owner_count: number
   active_borrowers: number
   overdue_transactions: number
 }
@@ -17,21 +18,22 @@ export interface DashboardBreakdown {
   category_id?: string
   location_id?: string
   location_type?: string
+  owner_id?: string
 }
 
-export interface DashboardCustodianEquipment {
+export interface DashboardOwnerEquipment {
   id: string
   equipment_id: string
   name: string
   destination: string
 }
 
-export interface DashboardCustodian {
+export interface DashboardOwner {
   user_id: string
   name: string
   email: string
   equipment_count: number
-  equipment: DashboardCustodianEquipment[]
+  equipment: DashboardOwnerEquipment[]
 }
 
 export interface DashboardActivity {
@@ -49,7 +51,8 @@ export interface DashboardSummary {
   by_status: DashboardBreakdown[]
   by_category: DashboardBreakdown[]
   by_location: DashboardBreakdown[]
-  custodians: DashboardCustodian[]
+  by_owner: DashboardBreakdown[]
+  owners: DashboardOwner[]
   recent_activity: DashboardActivity[]
   generated_at: string
 }

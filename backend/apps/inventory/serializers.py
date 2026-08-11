@@ -268,8 +268,8 @@ class EquipmentSerializer(serializers.ModelSerializer[Equipment]):
     category_name = serializers.CharField(source="category.name", read_only=True)
     location_name = serializers.SerializerMethodField()
     location_type = serializers.SerializerMethodField()
-    custodian_name = serializers.CharField(source="current_custodian.display_name", read_only=True)
-    custodian_email = serializers.EmailField(source="current_custodian.email", read_only=True)
+    owner_name = serializers.CharField(source="owner.display_name", read_only=True)
+    owner_email = serializers.EmailField(source="owner.email", read_only=True)
     custom_fields = CustomFieldsField()
 
     class Meta:
@@ -288,10 +288,10 @@ class EquipmentSerializer(serializers.ModelSerializer[Equipment]):
             "current_external_location",
             "location_name",
             "location_type",
-            "current_custodian",
+            "owner",
             "current_external_location",
-            "custodian_name",
-            "custodian_email",
+            "owner_name",
+            "owner_email",
             "description",
             "condition_notes",
             "custom_fields",
@@ -302,7 +302,7 @@ class EquipmentSerializer(serializers.ModelSerializer[Equipment]):
         )
         read_only_fields = (
             "id",
-            "current_custodian",
+            "owner",
             "version",
             "archived_at",
             "created_at",

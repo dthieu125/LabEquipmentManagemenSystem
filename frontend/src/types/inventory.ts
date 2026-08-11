@@ -85,9 +85,9 @@ export interface Equipment {
   current_external_location: string
   location_name: string | null
   location_type: LocationType | null
-  current_custodian: string | null
-  custodian_name: string | null
-  custodian_email: string | null
+  owner: string | null
+  owner_name: string | null
+  owner_email: string | null
   description: string
   condition_notes: string
   custom_fields: Record<string, unknown>

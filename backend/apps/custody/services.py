@@ -59,7 +59,7 @@ def checkout_equipment(
     locked_equipment = {
         item.id: item
         for item in Equipment.objects.select_for_update()
-        .select_related("current_location", "current_custodian")
+        .select_related("current_location", "owner")
         .filter(id__in=equipment_ids)
     }
     if len(locked_equipment) != len(equipment_ids):
@@ -92,7 +92,7 @@ def checkout_equipment(
         equipment = locked_equipment[item_data["equipment"].id]
         from_location = equipment.current_location
         from_external_location = equipment.current_external_location
-        from_custodian = equipment.current_custodian
+        from_custodian = equipment.owner
         BorrowTransactionItem.objects.create(
             transaction=borrow_transaction,
             equipment=equipment,
@@ -112,7 +112,7 @@ def checkout_equipment(
             notes=purpose,
         )
         equipment.status = EquipmentStatus.CHECKED_OUT
-        equipment.current_custodian = borrower
+        equipment.owner = borrower
         equipment.current_location = destination_location
         equipment.current_external_location = external_destination.strip()
         equipment.updated_by = actor
@@ -210,7 +210,7 @@ def return_equipment(
             from_location=equipment.current_location,
             to_location=return_location,
             from_external_location=equipment.current_external_location,
-            from_custodian=equipment.current_custodian,
+            from_custodian=equipment.owner,
             to_custodian=None,
             moved_by=actor,
             notes=item_data.get("return_notes", ""),
@@ -223,7 +223,7 @@ def return_equipment(
             equipment.status = EquipmentStatus.AVAILABLE
         equipment.current_location = return_location
         equipment.current_external_location = ""
-        equipment.current_custodian = None
+        equipment.owner = None
         equipment.updated_by = actor
         equipment.save()
         record_audit(

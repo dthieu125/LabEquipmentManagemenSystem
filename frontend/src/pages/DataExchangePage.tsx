@@ -64,7 +64,7 @@ const defaultExportFields = [
   'serial_number',
   'status',
   'location',
-  'custodian_email',
+  'owner_email',
 ]
 
 const statusPresentation: Record<
@@ -94,6 +94,29 @@ function groupOptions(options: ExchangeFieldOption[]): GroupedOption[] {
     groups.set(option.group, group)
   }
   return Array.from(groups, ([label, grouped]) => ({ label, options: grouped }))
+}
+
+function customFieldKeyFromHeader(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
+function mappingOptionsForColumn(
+  options: GroupedOption[],
+  source: string,
+): GroupedOption[] {
+  const key = customFieldKeyFromHeader(source)
+  if (!key) return options
+  const alreadyOffered = options.some((group) =>
+    group.options.some((option) => option.value === `custom.${key}`),
+  )
+  if (alreadyOffered) return options
+  return [
+    ...options,
+    {
+      label: 'New custom fields',
+      options: [{ value: `custom.${key}`, label: `Create new field "${source}"` }],
+    },
+  ]
 }
 
 function formatCell(value: unknown): string {
@@ -429,7 +452,7 @@ export function DataExchangePage({ initialTab }: DataExchangePageProps) {
                     type="info"
                     showIcon
                     message={`${selectedImport.summary.total_rows ?? 0} rows detected`}
-                    description="Map each source column, then choose how duplicate Equipment IDs should be handled."
+                    description="Map each source column, then choose how duplicate Equipment IDs should be handled. Unknown columns can be imported as new custom fields."
                   />
                   <Table
                     rowKey="source"
@@ -449,7 +472,7 @@ export function DataExchangePage({ initialTab }: DataExchangePageProps) {
                             aria-label={`Map ${record.source}`}
                             className="full-width"
                             value={columnMapping[record.source] ?? '__ignore__'}
-                            options={mappingSelectOptions}
+                            options={mappingOptionsForColumn(mappingSelectOptions, record.source)}
                             onChange={(value) =>
                               setColumnMapping((current) => ({ ...current, [record.source]: value }))
                             }
@@ -515,16 +538,33 @@ export function DataExchangePage({ initialTab }: DataExchangePageProps) {
               ]}
             />
           </div>
-          <div>
+          <div className="export-column-selector">
             <Text strong>Columns</Text>
-            <Select
-              mode="multiple"
-              aria-label="Export Columns"
-              value={selectedExportFields}
-              options={exportSelectOptions}
-              onChange={setSelectedExportFields}
-              placeholder="Select export columns"
-            />
+            <Space wrap>
+              <Select
+                mode="multiple"
+                aria-label="Export Columns"
+                className="full-width"
+                value={selectedExportFields}
+                options={exportSelectOptions}
+                onChange={setSelectedExportFields}
+                placeholder="Select export columns"
+                maxTagCount="responsive"
+              />
+              <Button
+                size="small"
+                onClick={() => setSelectedExportFields(exportFieldOptions.map((option) => option.value))}
+                disabled={!exportFieldOptions.length}
+              >
+                Select all
+              </Button>
+              <Button
+                size="small"
+                onClick={() => setSelectedExportFields(defaultExportFields)}
+              >
+                Default
+              </Button>
+            </Space>
           </div>
           <div className="export-filter-grid">
             <Input
@@ -599,7 +639,7 @@ export function DataExchangePage({ initialTab }: DataExchangePageProps) {
         showIcon
         icon={<WarningOutlined />}
         message="Imports never change active custody directly."
-        description="Checked-out status and custodians remain controlled by Borrow & Return. Invalid rows are isolated in a downloadable error report."
+        description="Checked-out status and owners remain controlled by Borrow & Return. Invalid rows are isolated in a downloadable error report."
       />
 
       <Tabs

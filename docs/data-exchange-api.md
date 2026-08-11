@@ -58,6 +58,8 @@ Available import modes:
 
 Category and location cells accept an active unique code or an unambiguous active name. Multi-select custom-field values use semicolons, such as `bnc;banana`. Blank optional custom values remove an existing value during update. Every row passes the regular Equipment serializer and typed custom-field validation.
 
+A column can be mapped to a `custom.<field_key>` target that does not exist yet (keys must match `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`). At confirm time the missing definitions are created automatically as global, text-typed, reusable custom fields, so new columns in a file are never lost.
+
 Import processing allows partial success. The completed `summary` contains `total_rows`, `created`, `updated`, `skipped`, and `failed`. If failures exist, `has_error_report` is true and the error-report endpoint returns row number, Equipment ID, and validation messages.
 
 ## Export request
@@ -82,7 +84,7 @@ Import processing allows partial success. The completed `summary` contains `tota
 }
 ```
 
-`file_format` accepts `csv` or `xlsx`. Omitting `selected_fields` uses the standard inventory columns. Supported filters are `search`, `category`, `status`, `current_location`, `current_custodian`, and `include_archived`.
+`file_format` accepts `csv` or `xlsx`. Omitting `selected_fields` uses the standard inventory columns. Supported filters are `search`, `category`, `status`, `current_location`, `owner`, and `include_archived`.
 
 Poll the returned export job while it is `queued` or `processing`. When status is `completed`, `row_count` and `has_result_file` are populated and the download endpoint returns an attachment. CSV files include a UTF-8 BOM for Excel compatibility; Excel exports use a dedicated `Equipment` worksheet.
 

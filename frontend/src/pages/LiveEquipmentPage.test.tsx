@@ -20,7 +20,7 @@ const equipment: Equipment = {
   category: 'category-1', category_name: 'Power Supplies', manufacturer: 'Example', model: 'PS-1',
   serial_number: 'SN-1', status: 'checked_out', current_location: null,
   current_external_location: 'Customer Site A', location_name: 'Customer Site A', location_type: 'external',
-  current_custodian: 'user-1', custodian_name: 'Alex Borrower', custodian_email: 'alex@example.com',
+  owner: 'user-1', owner_name: 'Alex Borrower', owner_email: 'alex@example.com',
   description: '', condition_notes: '', custom_fields: {}, version: 2, archived_at: null,
   created_at: '2026-08-01T00:00:00Z', updated_at: '2026-08-01T00:00:00Z',
 }

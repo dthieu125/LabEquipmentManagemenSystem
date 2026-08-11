@@ -24,7 +24,11 @@ from apps.data_exchange.serializers import (
     ImportJobSerializer,
     ImportUploadSerializer,
 )
-from apps.data_exchange.services import get_export_field_options, get_mapping_options
+from apps.data_exchange.services import (
+    ensure_custom_field_definitions,
+    get_export_field_options,
+    get_mapping_options,
+)
 from apps.data_exchange.tasks import prepare_import_job, process_export_job, process_import_job
 
 
@@ -108,6 +112,7 @@ class ImportJobViewSet(
                 )
             locked_job.mode = request_serializer.validated_data["mode"]
             locked_job.column_mapping = request_serializer.validated_data["column_mapping"]
+            ensure_custom_field_definitions(locked_job.column_mapping)
             locked_job.status = JobStatus.QUEUED
             locked_job.confirmed_at = timezone.now()
             locked_job.error_message = ""

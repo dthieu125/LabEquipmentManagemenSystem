@@ -135,8 +135,8 @@ try {
         -Uri "$baseUrl/api/v1/inventory/equipment/$($equipment.id)/" `
         -Headers $headers
     if ($checkedOutEquipment.status -ne 'checked_out') { throw 'Equipment was not checked out.' }
-    if ($checkedOutEquipment.current_custodian -ne $borrower.id) {
-        throw 'Equipment custodian was not updated.'
+    if ($checkedOutEquipment.owner -ne $borrower.id) {
+        throw 'Equipment owner was not updated.'
     }
     if ($checkedOutEquipment.current_external_location -ne 'Customer Site Smoke') {
         throw 'External destination was not stored.'
@@ -176,7 +176,7 @@ try {
         -Uri "$baseUrl/api/v1/inventory/equipment/$($equipment.id)/" `
         -Headers $headers
     if ($returnedEquipment.status -ne 'available') { throw 'Returned equipment is not available.' }
-    if ($null -ne $returnedEquipment.current_custodian) { throw 'Custodian was not cleared.' }
+    if ($null -ne $returnedEquipment.owner) { throw 'Owner was not cleared.' }
     if ($returnedEquipment.current_location -ne $location.id) { throw 'Return location was not stored.' }
     if ($returnedEquipment.current_external_location -ne '') {
         throw 'External destination was not cleared.'

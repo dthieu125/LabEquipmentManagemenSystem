@@ -8,7 +8,8 @@ interface RealtimeProviderProps {
   children: ReactNode
 }
 
-const configuredBaseUrl = import.meta.env.VITE_WS_BASE_URL || 'ws://localhost:8000/ws'
+const defaultWebSocketHost = window.location.hostname || 'localhost'
+const configuredBaseUrl = import.meta.env.VITE_WS_BASE_URL || `ws://${defaultWebSocketHost}:8000/ws`
 
 function eventsUrl(accessToken: string): string {
   const baseUrl = configuredBaseUrl.replace(/\/$/, '').replace(/\/ws$/, '')

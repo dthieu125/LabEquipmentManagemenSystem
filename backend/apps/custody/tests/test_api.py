@@ -73,7 +73,7 @@ def test_checkout_updates_custody_and_records_movement(
     assert response.json()["open_item_count"] == 1
     equipment.refresh_from_db()
     assert equipment.status == EquipmentStatus.CHECKED_OUT
-    assert equipment.current_custodian == borrower
+    assert equipment.owner == borrower
     assert EquipmentMovement.objects.filter(
         equipment=equipment,
         movement_type=MovementType.CHECKOUT,
@@ -172,7 +172,7 @@ def test_partial_and_final_return_update_each_equipment(
     equipment.refresh_from_db()
     second_equipment.refresh_from_db()
     assert equipment.status == EquipmentStatus.AVAILABLE
-    assert equipment.current_custodian is None
+    assert equipment.owner is None
     assert second_equipment.status == EquipmentStatus.CHECKED_OUT
 
     final_response = api_client.post(

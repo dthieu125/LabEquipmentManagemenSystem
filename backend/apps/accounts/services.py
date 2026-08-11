@@ -3,14 +3,14 @@ from typing import Any
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
-from apps.accounts.models import PermissionOverrideEffect, Role, User
+from apps.accounts.models import AdminProxyDesignation, PermissionOverrideEffect, Role, User
 from apps.common.services import record_audit
 
 
 def effective_permissions(user: User) -> set[str]:
     if not user.is_active:
         return set()
-    if user.is_superuser:
+    if user.is_superuser or is_admin_proxy(user):
         from apps.accounts.capabilities import ALL_PERMISSION_KEYS
 
         return set(ALL_PERMISSION_KEYS)
@@ -32,6 +32,24 @@ def effective_permissions(user: User) -> set[str]:
 
 def has_capability(user: User, permission_key: str) -> bool:
     return permission_key in effective_permissions(user)
+
+
+def is_administrator(user: User) -> bool:
+    """Return true for permanent administrators, excluding delegated proxies."""
+
+    if not user.is_active:
+        return False
+    return (
+        user.is_superuser
+        or user.role_memberships.filter(
+            role__name="System Administrator",
+            role__is_active=True,
+        ).exists()
+    )
+
+
+def is_admin_proxy(user: User) -> bool:
+    return user.is_active and AdminProxyDesignation.objects.filter(user=user).exists()
 
 
 @transaction.atomic

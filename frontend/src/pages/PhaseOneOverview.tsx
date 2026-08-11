@@ -35,7 +35,7 @@ const foundationAreas = [
   {
     icon: <LaptopOutlined />,
     title: 'Live equipment list',
-    detail: 'Receive equipment, location, status, and custodian changes without a page reload.',
+    detail: 'Receive equipment, location, status, and owner changes without a page reload.',
   },
   {
     icon: <NotificationOutlined />,
@@ -52,7 +52,7 @@ export function PhaseOneOverview() {
           <Tag color="green">PHASE 5</Tag>
           <Title level={1}>Live laboratory operations are ready</Title>
           <Paragraph>
-            Monitor equipment, locations, custodians, overdue work, recent changes, and personal
+            Monitor equipment, locations, owners, overdue work, recent changes, and personal
             notifications as laboratory operations happen.
           </Paragraph>
         </div>

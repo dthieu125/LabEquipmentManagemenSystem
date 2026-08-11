@@ -1,0 +1,7 @@
+equipment_id,name,category,manufacturer,model,serial_number,status,location,part_number,supplier,purchase_date,warranty_until,power_rating
+EQ-AN-0005,UV-Vis Spectrophotometer Gen2,ANALYTICAL,Agilent,Cary 60,CARY60-4472,available,MAIN-LAB,PN-AG-1001,Agilent Vietnam,2024-03-15,2027-03-15,150
+EQ-AN-0006,FTIR Spectrometer,ANALYTICAL,Thermo Fisher,Nicolet iS20,IS20-8813,available,CHEM-LAB,PN-TF-2002,Thermo Fisher,2023-11-02,2026-11-02,200
+EQ-MI-0003,Digital Microscope,MICROSCOPY,Keyence,VHX-7000,VHX-7000-31,available,CLEAN-ROOM,PN-KY-3003,Keyence Vietnam,2025-01-20,2028-01-20,120
+EQ-CF-0003,High-Speed Centrifuge,CENTRIFUGE,Beckman Coulter,Allegra X-30R,X30R-6624,available,MAIN-LAB,PN-BC-4004,Beckman Vietnam,2024-07-10,2027-07-10,1300
+EQ-PC-0003,Analysis Workstation Gen2,COMPUTER,Lenovo,ThinkStation P520,P520-9938,available,STORAGE-A,PN-LN-5005,Lenovo Vietnam,2025-02-05,2028-02-05,250
+EQ-MS-0003,Signal Generator,MEASUREMENT,Rohde & Schwarz,SMB100A,SMB100-7721,available,MAIN-LAB,PN-RS-6006,Rohde Vietnam,2023-09-12,2026-09-12,160

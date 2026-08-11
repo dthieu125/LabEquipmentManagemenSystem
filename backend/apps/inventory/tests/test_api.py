@@ -105,6 +105,27 @@ def test_search_filter_and_statistics(
 
 
 @pytest.mark.django_db
+def test_equipment_page_size_is_client_selectable_and_bounded(
+    api_client: APIClient,
+    user: User,
+    category: EquipmentCategory,
+) -> None:
+    authenticate(api_client, user)
+    Equipment.objects.bulk_create(
+        [
+            Equipment(equipment_id=f"PAGE-{index:04d}", name=f"Device {index}", category=category)
+            for index in range(3)
+        ]
+    )
+
+    response = api_client.get(reverse("inventory:equipment-list"), {"page_size": 2})
+
+    assert response.status_code == 200
+    assert response.json()["count"] == 3
+    assert len(response.json()["results"]) == 2
+
+
+@pytest.mark.django_db
 def test_update_archive_and_restore_equipment(
     api_client: APIClient,
     user: User,
