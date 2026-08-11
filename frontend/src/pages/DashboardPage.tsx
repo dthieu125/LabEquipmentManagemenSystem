@@ -7,13 +7,14 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Button, Card, Col, Empty, Progress, Row, Space, Statistic, Table, Tag, Typography, message } from 'antd'
+import { Button, Card, Col, Empty, Row, Space, Statistic, Table, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'wouter'
 
 import { apiClient, getApiErrorMessage } from '../api/client'
+import { BreakdownChart } from '../components/BreakdownChart'
 import { useRealtime } from '../realtime/useRealtime'
-import type { DashboardBreakdown, DashboardOwner, DashboardSummary } from '../types/dashboard'
+import type { DashboardOwner, DashboardSummary } from '../types/dashboard'
 
 const { Paragraph, Text, Title } = Typography
 
@@ -37,20 +38,6 @@ const emptyDashboard: DashboardSummary = {
   owners: [],
   recent_activity: [],
   generated_at: '',
-}
-
-function BreakdownList({ data, total }: { data: DashboardBreakdown[]; total: number }) {
-  if (!data.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No data" />
-  return (
-    <Space orientation="vertical" size={14} className="full-width">
-      {data.map((item) => (
-        <div className="dashboard-breakdown" key={`${item.label}-${item.status ?? item.location_id ?? item.category_id ?? item.owner_id}`}>
-          <div><Text>{item.label}</Text><Text strong>{item.count}</Text></div>
-          <Progress percent={total ? Math.round((item.count / total) * 100) : 0} showInfo={false} size="small" />
-        </div>
-      ))}
-    </Space>
-  )
 }
 
 export function DashboardPage() {
@@ -109,10 +96,10 @@ export function DashboardPage() {
       </Row>
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={6}><Card title="Equipment by Status" loading={loading}><BreakdownList data={dashboard.by_status} total={metrics.total_equipment} /></Card></Col>
-        <Col xs={24} xl={6}><Card title="Equipment by Category" loading={loading}><BreakdownList data={dashboard.by_category} total={metrics.total_equipment} /></Card></Col>
-        <Col xs={24} xl={6}><Card title="Equipment by Location" loading={loading}><BreakdownList data={dashboard.by_location} total={metrics.total_equipment} /></Card></Col>
-        <Col xs={24} xl={6}><Card title="Equipment by Owner" loading={loading}><BreakdownList data={dashboard.by_owner} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Status" loading={loading}><BreakdownChart id="status" data={dashboard.by_status} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Category" loading={loading}><BreakdownChart id="category" data={dashboard.by_category} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Location" loading={loading}><BreakdownChart id="location" data={dashboard.by_location} total={metrics.total_equipment} /></Card></Col>
+        <Col xs={24} xl={6}><Card title="Equipment by Owner" loading={loading}><BreakdownChart id="owner" data={dashboard.by_owner} total={metrics.total_equipment} /></Card></Col>
       </Row>
 
       <Row gutter={[16, 16]}>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '../api/client'
@@ -17,6 +17,7 @@ vi.mock('wouter', () => ({ useLocation: () => ['/', vi.fn()] }))
 
 describe('DashboardPage', () => {
   beforeEach(() => {
+    window.localStorage.clear()
     vi.clearAllMocks()
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {
@@ -66,9 +67,32 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('Live updates connected')).toBeInTheDocument()
     expect(screen.getByText('12')).toBeInTheDocument()
-    expect(screen.getByText('Power Supplies')).toBeInTheDocument()
+    expect(screen.getAllByText('Power Supplies').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Alex Borrower').length).toBeGreaterThan(0)
     expect(screen.getByText('alex@example.com')).toBeInTheDocument()
     expect(screen.getByText(/equipment · checked out/i)).toBeInTheDocument()
+  })
+
+  it('switches breakdown charts between list, pie, donut, and bar', async () => {
+    render(<DashboardPage />)
+
+    expect((await screen.findAllByText('Power Supplies')).length).toBeGreaterThan(0)
+
+    const statusCard = screen.getByText('Equipment by Status').closest('.ant-card')
+    expect(statusCard).not.toBeNull()
+    const scope = within(statusCard as HTMLElement)
+
+    fireEvent.click(scope.getByText('Pie'))
+    expect(scope.getByRole('img', { name: 'Pie chart' })).toBeInTheDocument()
+
+    fireEvent.click(scope.getByText('Donut'))
+    expect(scope.getByRole('img', { name: 'Donut chart' })).toBeInTheDocument()
+
+    fireEvent.click(scope.getByText('Bar'))
+    expect(scope.getByRole('img', { name: 'Bar chart' })).toBeInTheDocument()
+
+    fireEvent.click(scope.getByText('List'))
+    expect(scope.queryByRole('img')).not.toBeInTheDocument()
+    expect(scope.getAllByText('Available').length).toBeGreaterThan(0)
   })
 })

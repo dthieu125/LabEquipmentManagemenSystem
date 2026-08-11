@@ -282,6 +282,78 @@ select {
   gap: 12px;
 }
 
+.breakdown-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.breakdown-chart-svg {
+  width: 100%;
+  height: auto;
+}
+
+.breakdown-chart-label,
+.breakdown-chart-value {
+  font-size: 11px;
+  fill: #6b7280;
+}
+
+.breakdown-chart-value {
+  font-weight: 600;
+  fill: #1f2937;
+}
+
+.breakdown-chart-total {
+  font-size: 20px;
+  font-weight: 600;
+  fill: #1f2937;
+}
+
+.breakdown-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.breakdown-chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.breakdown-chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.breakdown-chart-legend-count {
+  color: #6b7280;
+}
+
+.breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.breakdown-list-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: #eef2f7;
+  overflow: hidden;
+}
+
+.breakdown-list-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #1677ff;
+}
+
 .activity-entry {
   padding-bottom: 12px;
   display: flex;

@@ -3,6 +3,7 @@ from typing import Any
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.accounts.models import User
 from apps.inventory.models import (
     CustomFieldDefinition,
     CustomFieldScope,
@@ -23,11 +24,13 @@ class Command(BaseCommand):
         categories = self._seed_categories()
         locations = self._seed_locations()
         self._seed_custom_fields(categories)
-        self._seed_equipment(categories, locations)
+        owners = self._seed_owner_users()
+        self._seed_equipment(categories, locations, owners)
         self.stdout.write(
             self.style.SUCCESS(
                 f"Demo data ready: {len(categories)} categories, "
-                f"{len(locations)} locations, {Equipment.objects.count()} equipment."
+                f"{len(locations)} locations, {len(owners)} owners, "
+                f"{Equipment.objects.count()} equipment."
             )
         )
 
@@ -120,10 +123,29 @@ class Command(BaseCommand):
                 definition.is_active = True
                 definition.save(update_fields=("is_active", "updated_at"))
 
+    def _seed_owner_users(self) -> list[User]:
+        rows = [
+            ("alex@example.com", "Alex Borrower"),
+            ("maria@example.com", "Maria Chen"),
+            ("tuan@example.com", "Tuan Nguyen"),
+        ]
+        created: list[User] = []
+        for email, display_name in rows:
+            user, _ = User.objects.get_or_create(
+                email=email,
+                defaults={"display_name": display_name, "is_active": True},
+            )
+            if not user.is_active:
+                user.is_active = True
+                user.save(update_fields=("is_active", "updated_at"))
+            created.append(user)
+        return created
+
     def _seed_equipment(
         self,
         categories: list[EquipmentCategory],
         locations: list[Location],
+        owners: list[User],
     ) -> None:
         category_by_code = {item.code: item for item in categories}
         location_by_code = {item.code: item for item in locations}
@@ -183,10 +205,18 @@ class Command(BaseCommand):
                 "CHEM-LAB",
             ),
         ]
-        for equipment_id, name, category_code, manufacturer, model, serial, location_code in rows:
+        for index, (
+            equipment_id,
+            name,
+            category_code,
+            manufacturer,
+            model,
+            serial,
+            location_code,
+        ) in enumerate(rows):
             category = category_by_code[category_code]
             location = location_by_code[location_code]
-            Equipment.objects.get_or_create(
+            equipment, _ = Equipment.objects.get_or_create(
                 equipment_id=equipment_id,
                 defaults={
                     "name": name,
@@ -196,5 +226,25 @@ class Command(BaseCommand):
                     "serial_number": serial,
                     "status": EquipmentStatus.AVAILABLE,
                     "current_location": location,
+                    "owner": owners[index % len(owners)],
                 },
+            )
+            equipment.name = name
+            equipment.category = category
+            equipment.manufacturer = manufacturer
+            equipment.model = model
+            equipment.serial_number = serial
+            equipment.current_location = location
+            equipment.owner = owners[index % len(owners)]
+            equipment.save(
+                update_fields=(
+                    "name",
+                    "category",
+                    "manufacturer",
+                    "model",
+                    "serial_number",
+                    "current_location",
+                    "owner",
+                    "updated_at",
+                )
             )
